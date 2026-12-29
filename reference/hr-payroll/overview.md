@@ -2,6 +2,15 @@
 
 The HR module provides comprehensive human resource management including payroll processing.
 
+**Requires the separate `hrms` app.** HR and Payroll have not been part of ERPNext since v14:
+
+```bash
+bench get-app hrms --branch version-16
+bench --site mysite install-app hrms
+```
+
+Salary and personal data is sensitive. Check permission on every record, and return only the fields needed.
+
 ## Key Features
 
 ### Recruitment
@@ -116,7 +125,8 @@ doc = frappe.get_doc({
     "leave_type": "Casual Leave",
     "from_date": "2024-02-15",
     "to_date": "2024-02-16",
-    "reason": "Personal work"
+    "description": "Personal work",
+    "status": "Approved"  # Only Approved or Rejected applications can be submitted
 })
 doc.insert()
 doc.submit()
@@ -124,7 +134,7 @@ doc.submit()
 
 ### Get Leave Balance
 ```python
-from erpnext.hr.doctype.leave_application.leave_application import get_leave_balance_on
+from hrms.hr.doctype.leave_application.leave_application import get_leave_balance_on
 
 balance = get_leave_balance_on(
     employee="HR-EMP-00001",

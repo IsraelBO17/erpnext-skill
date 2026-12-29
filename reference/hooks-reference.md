@@ -119,6 +119,8 @@ scheduler_events = {
 
 ## Override Whitelisted Methods
 
+The replacement does not inherit the original's permission checks. Repeat them.
+
 ```python
 override_whitelisted_methods = {
     "frappe.client.get_list": "myapp.overrides.custom_get_list"
@@ -158,6 +160,8 @@ on_logout = "myapp.overrides.clear_user_cache"
 
 ## Auth Hooks
 
+These decide who is logged in. Verify the token's signature, expiry and audience, and call `frappe.set_user` only after that.
+
 ```python
 auth_hooks = ["myapp.overrides.validate_custom_jwt"]
 ```
@@ -193,7 +197,7 @@ website_redirects = [
 ### Homepage
 
 ```python
-homepage = "homepage"
+home_page = "homepage"
 
 role_home_page = {
     "Customer": "orders",
@@ -219,12 +223,6 @@ standard_portal_menu_items = [
 
 ```python
 website_clear_cache = "myapp.overrides.clear_website_cache"
-```
-
-### 404
-
-```python
-website_catch_all = "not_found"
 ```
 
 ## Email Hooks
@@ -266,6 +264,28 @@ base_template_map = {
 
 ```python
 calendars = ["Appointment", "Task"]
+```
+
+## Permission Hooks
+
+Use these to enforce record-level access for a DocType.
+
+```python
+permission_query_conditions = {"Project Note": "myapp.permissions.project_note_query"}
+has_permission = {"Project Note": "myapp.permissions.project_note_has_permission"}
+```
+
+```python
+# myapp/permissions.py
+def project_note_query(user=None):
+    """Filters get_list and list views"""
+    user = user or frappe.session.user
+    # This hook must return an SQL string, so escape every value
+    return f"`tabProject Note`.owner = {frappe.db.escape(user)}"
+
+def project_note_has_permission(doc, ptype=None, user=None):
+    """Checks one record. Define both hooks, or one path stays open."""
+    return doc.owner == (user or frappe.session.user)
 ```
 
 ## Clear Cache Hook

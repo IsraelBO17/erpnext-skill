@@ -72,7 +72,9 @@ doc = frappe.get_doc({
     "doctype": "POS Opening Entry",
     "pos_profile": "Retail Counter 1",
     "user": frappe.session.user,
-    "opening_balance": [{
+    "company": "My Company",
+    "period_start_date": frappe.utils.now_datetime(),
+    "balance_details": [{
         "mode_of_payment": "Cash",
         "opening_amount": 500
     }]

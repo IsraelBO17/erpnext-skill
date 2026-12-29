@@ -2,6 +2,8 @@
 
 Client-side JavaScript for form customization.
 
+**Not a security layer.** Users can bypass anything here, so enforce permissions and validation on the server. Escape user data with `frappe.utils.escape_html` before adding it to HTML, `msgprint` or `set_intro`.
+
 ## Syntax
 
 ```javascript
@@ -201,6 +203,22 @@ frm.set_query('field', () => {
         filters: {field1: 'value1'}
     }
 })
+```
+
+The server method for a custom query must sanitise its inputs and apply permissions:
+
+```python
+@frappe.whitelist()
+@frappe.validate_and_sanitize_search_inputs
+def custom_query(doctype: str, txt: str, searchfield: str, start: int, page_len: int, filters: dict | None = None):
+    return frappe.get_list(
+        "Customer",
+        filters={"disabled": 0, "customer_name": ["like", f"%{txt}%"]},
+        fields=["name", "customer_name"],
+        limit_start=start,
+        limit_page_length=page_len,
+        as_list=True,
+    )
 ```
 
 ### frm.add_child

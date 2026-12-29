@@ -1,5 +1,7 @@
 # Frappe Framework Complete Reference
 
+> Targets v16. The Security Rules in `SKILL.md` override any example here.
+
 ## What is Frappe Framework?
 
 Frappe is a full stack, batteries-included, web framework written in Python and Javascript. It powers ERPNext and can be used to build any database-driven app.
@@ -73,7 +75,7 @@ bench --site mysite.localhost install-app my_app
 ## DocTypes
 
 ### Creating a DocType
-1. Enable developer mode: `bench set-config -g developer_mode true`
+1. Enable developer mode on a development site only, never in production: `bench --site mysite.localhost set-config developer_mode 1`
 2. Go to Desk > DocType > New
 3. Add fields, save
 
@@ -157,18 +159,13 @@ doc.insert()
 ### Document Methods
 ```python
 # Insert (new document)
-doc.insert(
-    ignore_permissions=True,    # Skip permission check
-    ignore_links=True,          # Skip link validation
-    ignore_if_duplicate=True,   # Don't error on duplicate
-    ignore_mandatory=True       # Skip mandatory check
-)
+doc.insert()
 
 # Save (existing document)
-doc.save(
-    ignore_permissions=True,
-    ignore_version=True         # Don't create version
-)
+doc.save()
+
+# get_doc does NOT check permissions. In whitelisted methods, check explicitly:
+doc.check_permission("read")    # or "write", "submit", "cancel", "delete"
 
 # Delete
 doc.delete()
@@ -200,6 +197,12 @@ doc.append("items", {
 doc.set("items", [])  # Clear child table
 ```
 
+### Bypass Options (trusted system code only)
+
+`insert()` and `save()` accept `ignore_permissions=True`. `insert()` also accepts `ignore_links`, `ignore_if_duplicate` and `ignore_mandatory`, and `save()` accepts `ignore_version`.
+
+Use them only in code no user can trigger, such as patches, install scripts and scheduled jobs. In a whitelisted method, or a job queued from one, `ignore_permissions=True` lets any logged-in user write records they have no access to. It also turns off the field-level permission reset.
+
 ---
 
 ## Database API
@@ -208,16 +211,16 @@ doc.set("items", [])  # Clear child table
 ```python
 # Get list (respects permissions)
 customers = frappe.db.get_list("Customer",
-    filters={"status": "Active"},
-    fields=["name", "customer_name", "email"],
+    filters={"disabled": 0},
+    fields=["name", "customer_name", "email_id"],
     order_by="creation desc",
     start=0,
     page_length=20
 )
 
-# Get all (ignores permissions)
+# Get all (ignores permissions - never return this to a user)
 all_customers = frappe.db.get_all("Customer",
-    filters={"status": "Active"},
+    filters={"disabled": 0},
     fields=["name", "customer_name"]
 )
 
@@ -225,14 +228,14 @@ all_customers = frappe.db.get_all("Customer",
 names = frappe.db.get_all("Customer", pluck="name")
 # Returns: ["CUST-001", "CUST-002", ...]
 
-# Get single value
-email = frappe.db.get_value("Customer", "CUST-001", "email")
+# Get single value (get_value ignores permissions)
+email = frappe.db.get_value("Customer", "CUST-001", "email_id")
 
 # Get multiple values
-name, email = frappe.db.get_value("Customer", "CUST-001", ["customer_name", "email"])
+name, email = frappe.db.get_value("Customer", "CUST-001", ["customer_name", "email_id"])
 
 # As dict
-data = frappe.db.get_value("Customer", "CUST-001", ["customer_name", "email"], as_dict=True)
+data = frappe.db.get_value("Customer", "CUST-001", ["customer_name", "email_id"], as_dict=True)
 
 # Get from Single DocType
 timezone = frappe.db.get_single_value("System Settings", "time_zone")
@@ -242,7 +245,7 @@ if frappe.db.exists("Customer", "CUST-001"):
     pass
 
 # Count
-count = frappe.db.count("Customer", {"status": "Active"})
+count = frappe.db.count("Customer", {"disabled": 0})
 ```
 
 ### Filter Operators
@@ -275,30 +278,33 @@ count = frappe.db.count("Customer", {"status": "Active"})
 
 # OR filters
 frappe.db.get_list("Customer",
-    filters={"status": "Active"},
+    filters={"disabled": 0},
     or_filters=[
-        ["region", "=", "East"],
-        ["region", "=", "West"]
+        ["territory", "=", "East"],
+        ["territory", "=", "West"]
     ]
 )
 ```
 
 ### Write Operations
+
+These write straight to the database. They skip permissions and validation, so check access first.
+
 ```python
 # Set single value
-frappe.db.set_value("Customer", "CUST-001", "status", "Active")
+frappe.db.set_value("Customer", "CUST-001", "disabled", 0)
 
 # Set multiple values
 frappe.db.set_value("Customer", "CUST-001", {
-    "status": "Active",
-    "modified_reason": "Reactivated"
+    "disabled": 0,
+    "territory": "Lagos"
 })
 
 # Bulk update
 frappe.db.bulk_update("Customer", {
-    "CUST-001": {"status": "Active"},
-    "CUST-002": {"status": "Active"},
-    "CUST-003": {"status": "Inactive"}
+    "CUST-001": {"disabled": 0},
+    "CUST-002": {"disabled": 0},
+    "CUST-003": {"disabled": 1}
 })
 
 # Delete
@@ -329,6 +335,9 @@ frappe.db.rollback()
 ```
 
 ### Raw SQL (use sparingly)
+
+Raw SQL skips permissions. Always pass values as parameters.
+
 ```python
 result = frappe.db.sql("""
     SELECT customer_name, SUM(grand_total) as total
@@ -337,7 +346,12 @@ result = frappe.db.sql("""
     GROUP BY customer_name
     ORDER BY total DESC
 """, {"company": "My Company"}, as_dict=True)
+
+# NEVER do this - it allows SQL injection:
+# frappe.db.sql(f"SELECT name FROM `tabCustomer` WHERE name = '{customer}'")
 ```
+
+Column and table names cannot be parameters. Check them against a fixed allowlist, or use `frappe.get_list` or the query builder.
 
 ---
 
@@ -356,7 +370,7 @@ class Customer(Document):
     
     def validate(self):
         """Validation - runs on insert AND save"""
-        if not self.email:
+        if not self.email_id:
             frappe.throw("Email is required")
         self.calculate_totals()
     
@@ -399,9 +413,9 @@ class Customer(Document):
 
 ### Lifecycle Order
 ```
-Insert:  autoname → before_insert → validate → before_save → [DB INSERT] → on_update → after_insert
+Insert:  before_insert → autoname → validate → before_save → [DB INSERT] → after_insert → on_update
 Save:    validate → before_save → [DB UPDATE] → on_update
-Submit:  before_submit → [DB UPDATE docstatus=1] → on_submit
+Submit:  validate → before_submit → [DB UPDATE docstatus=1] → on_update → on_submit
 Cancel:  before_cancel → [DB UPDATE docstatus=2] → on_cancel
 Delete:  on_trash → [DB DELETE] → after_delete
 ```
@@ -418,9 +432,11 @@ class Task(Document):
 
 # From outside
 doc = frappe.get_doc("Task", "TASK-001")
-doc.flags.ignore_validate = True
+doc.flags.skip_notification = True
 doc.save()
 ```
+
+`doc.flags.ignore_validate = True` skips `validate`, `before_save` and `before_submit`, including any business rules in them. Use it only in patches, never in code a user can reach. Never set flags from request data.
 
 ---
 
@@ -483,6 +499,7 @@ after_install = "my_app.setup.after_install"
 after_migrate = "my_app.setup.after_migrate"
 
 # Override methods
+# The replacement must repeat the original's permission checks
 override_whitelisted_methods = {
     "frappe.client.get_list": "my_app.overrides.custom_get_list"
 }
@@ -542,7 +559,7 @@ DELETE /api/resource/{doctype}/{name}
 ### Custom Methods
 ```python
 @frappe.whitelist()
-def my_method(arg1, arg2):
+def my_method(arg1: int, arg2: int):
     return {"result": arg1 + arg2}
 
 # Call via:
@@ -551,20 +568,24 @@ def my_method(arg1, arg2):
 
 ### Whitelist Decorators
 ```python
-@frappe.whitelist()
-def secure_method():
-    """Requires login"""
-    pass
+from frappe.rate_limiter import rate_limit
 
-@frappe.whitelist(allow_guest=True)
-def public_method():
-    """No login required"""
+@frappe.whitelist()
+def logged_in_method():
+    """Requires login only. Portal users can call it, so still check permissions."""
     pass
 
 @frappe.whitelist(methods=["POST"])
 def write_only():
-    """Only POST requests"""
+    """Only POST requests. Use for anything that changes data."""
     pass
+
+# Anyone on the internet can call this. Rate limit it and return as little as possible.
+@frappe.whitelist(allow_guest=True, methods=["GET"])
+@rate_limit(limit=30, seconds=60)
+def public_method():
+    """No login required"""
+    return {"status": "ok"}
 ```
 
 ---
@@ -596,7 +617,8 @@ frappe.ui.form.on('Customer', {
     
     validate(frm) {
         // Before save
-        if (!frm.doc.email) {
+        // For usability only. Repeat the rule in the server-side validate.
+        if (!frm.doc.email_id) {
             frappe.msgprint('Email required');
             frappe.validated = false;
         }
@@ -615,7 +637,8 @@ frappe.ui.form.on('Customer', {
             args: {customer: frm.doc.name},
             callback(r) {
                 if (r.message) {
-                    frappe.msgprint(r.message);
+                    // msgprint renders HTML, so escape it
+                    frappe.msgprint(frappe.utils.escape_html(r.message));
                 }
             }
         });
@@ -637,7 +660,7 @@ frappe.ui.form.on('Sales Order Item', {
         // Field changed in row
         let row = frappe.get_doc(cdt, cdn);
         frappe.call({
-            method: 'get_item_price',
+            method: 'my_app.api.get_item_price',
             args: {item_code: row.item_code},
             callback(r) {
                 frappe.model.set_value(cdt, cdn, 'rate', r.message);
@@ -770,7 +793,17 @@ get_url()                       # Site URL
 frappe.generate_hash(length=8)  # Random hash
 ```
 
+### HTML Escaping
+```python
+from frappe.utils import escape_html
+
+escape_html("<script>alert(1)</script>")  # Safe to place in HTML
+```
+
 ### Email
+
+Escape any user data placed in `message`.
+
 ```python
 frappe.sendmail(
     recipients=["user@example.com"],
@@ -784,7 +817,7 @@ frappe.sendmail(
 
 ### Cache
 ```python
-cache = frappe.cache()
+cache = frappe.cache  # v16. frappe.cache() is deprecated
 
 # Simple key-value
 cache.set_value("key", "value")
@@ -799,15 +832,21 @@ value = cache.hget("hash_name", "field")
 ```
 
 ### Realtime
+
+Always set `user`, or `doctype` and `docname`. Without a target, the message goes to every Desk user on the site.
+
 ```python
 # Server
 frappe.publish_realtime(
     "event_name",
     {"data": "value"},
-    user="user@example.com"  # or room="room_name"
+    user="user@example.com",  # or doctype="Task", docname="TASK-001"
+    after_commit=True
 )
+```
 
-# Client
+```javascript
+// Client
 frappe.realtime.on("event_name", (data) => {
     console.log(data);
 });
@@ -818,6 +857,9 @@ frappe.realtime.on("event_name", (data) => {
 ## Testing
 
 ### Test File
+
+`IntegrationTestCase` is v16. On v15, use `from frappe.tests.utils import FrappeTestCase`.
+
 ```python
 # test_customer.py
 import frappe
@@ -842,6 +884,13 @@ class TestCustomer(IntegrationTestCase):
                 "doctype": "Customer"
                 # Missing required field
             }).insert()
+
+    def test_user_without_access_is_blocked(self):
+        """Write one of these for every whitelisted method"""
+        from my_app.api import get_customer_summary
+
+        with self.set_user("Guest"), self.assertRaises(frappe.PermissionError):
+            get_customer_summary(self.customer.name)
 ```
 
 ### Run Tests
@@ -864,39 +913,68 @@ bench --site mysite run-tests --module my_app.tests.test_api
 ## Common Patterns
 
 ### Upsert
+
+Copy only allowlisted fields, and set `doctype` last. With `{"doctype": "Customer", **data}`, the input could replace the doctype and create a different kind of record, such as a User.
+
 ```python
+CUSTOMER_FIELDS = ("customer_name", "customer_type", "territory")
+
 def upsert_customer(data):
-    if frappe.db.exists("Customer", data["name"]):
-        doc = frappe.get_doc("Customer", data["name"])
-        doc.update(data)
-        doc.save()
+    values = {f: data[f] for f in CUSTOMER_FIELDS if f in data}
+    name = data.get("name")
+
+    if name and frappe.db.exists("Customer", name):
+        doc = frappe.get_doc("Customer", name)
+        doc.update(values)
+        doc.save()      # Checks write permission
     else:
-        doc = frappe.get_doc({"doctype": "Customer", **data})
-        doc.insert()
+        doc = frappe.get_doc({**values, "doctype": "Customer"})
+        doc.insert()    # Checks create permission
     return doc
 ```
 
 ### Bulk Import
 ```python
+ITEM_FIELDS = ("item_code", "item_name", "item_group", "stock_uom")
+
 def bulk_import(items, batch_size=100):
-    for i in range(0, len(items), batch_size):
+    total = len(items)
+    for i in range(0, total, batch_size):
         batch = items[i:i+batch_size]
         for item in batch:
+            values = {f: item[f] for f in ITEM_FIELDS if f in item}
             try:
-                doc = frappe.get_doc({"doctype": "Item", **item})
-                doc.insert(ignore_permissions=True)
+                # Runs with the user's own permissions
+                frappe.get_doc({**values, "doctype": "Item"}).insert()
             except frappe.DuplicateEntryError:
                 pass
         frappe.db.commit()
-        frappe.publish_progress(i, len(items), "Importing")
+        done = min(i + batch_size, total)
+        frappe.publish_progress(done * 100 / total, title="Importing")
 ```
 
 ### Permission Check
 ```python
-@frappe.whitelist()
-def sensitive_action(doctype, name):
-    if not frappe.has_permission(doctype, "write", name):
-        frappe.throw("Not permitted", frappe.PermissionError)
-    
-    # proceed with action
+# Read one record
+@frappe.whitelist(methods=["GET"])
+def get_customer_summary(customer: str):
+    doc = frappe.get_doc("Customer", customer)
+    doc.check_permission("read")
+    return {"name": doc.name, "customer_name": doc.customer_name}
+
+# Change one record
+@frappe.whitelist(methods=["POST"])
+def disable_customer(customer: str):
+    doc = frappe.get_doc("Customer", customer)
+    doc.check_permission("write")
+    doc.disabled = 1
+    doc.save()
+
+# Restrict by role
+@frappe.whitelist(methods=["POST"])
+def rebuild_index():
+    frappe.only_for("System Manager")
+    frappe.enqueue("my_app.tasks.rebuild_index", queue="long")
 ```
+
+A role check alone does not cover record access. Use both when a method touches a specific record.

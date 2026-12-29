@@ -68,10 +68,13 @@ doc = frappe.get_doc({
     "subject": "Design Mockups",
     "project": "PROJ-00001",
     "exp_start_date": "2024-02-01",
-    "exp_end_date": "2024-02-15",
-    "assigned_to": "user@example.com"
+    "exp_end_date": "2024-02-15"
 })
 doc.insert()
+
+# Assign it to a user
+from frappe.desk.form.assign_to import add
+add({"doctype": "Task", "name": doc.name, "assign_to": ["user@example.com"]})
 ```
 
 ### Log Time
@@ -86,7 +89,7 @@ doc = frappe.get_doc({
         "from_time": "2024-02-05 09:00:00",
         "to_time": "2024-02-05 17:00:00",
         "hours": 8,
-        "billable": 1
+        "is_billable": 1
     }]
 })
 doc.insert()

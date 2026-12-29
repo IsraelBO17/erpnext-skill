@@ -65,7 +65,7 @@ frappe.db.set_value("Customer", "CUST-00001", "customer_name", "New Name")
 # Commit transaction
 frappe.db.commit()
 
-# Get all values
+# Get all values (no permission check - use get_list for users)
 values = frappe.db.get_all("Customer",
     filters={"territory": "United States"},
     fields=["name", "customer_name"]
@@ -75,17 +75,24 @@ values = frappe.db.get_all("Customer",
 ### Whitelisted Methods
 
 ```python
-@frappe.whitelist()
-def my_custom_method(customer_name):
-    """Callable via REST API"""
-    doc = frappe.get_doc("Customer", customer_name)
-    return doc.as_dict()
+from frappe.rate_limiter import rate_limit
 
-@frappe.whitelist(allow_guest=True)
+@frappe.whitelist(methods=["GET"])
+def my_custom_method(customer_name: str):
+    """Callable via REST API by any logged-in user, including portal users"""
+    doc = frappe.get_doc("Customer", customer_name)
+    doc.check_permission("read")  # get_doc does not check this
+    return {"name": doc.name, "customer_name": doc.customer_name}
+
+# Anyone on the internet can call this
+@frappe.whitelist(allow_guest=True, methods=["GET"])
+@rate_limit(limit=30, seconds=60)
 def public_method():
     """Accessible without authentication"""
     return {"status": "ok"}
 ```
+
+Return named fields rather than `doc.as_dict()`, which includes fields hidden by permission level.
 
 ### Background Jobs
 
@@ -125,14 +132,21 @@ def validate_customer(doc, method):
         frappe.throw("Customer name is required")
 
 def on_customer_update(doc, method):
-    frappe.publish_realtime("customer_updated", {"name": doc.name})
+    # Target the document. Without a target, every Desk user receives it.
+    frappe.publish_realtime(
+        "customer_updated",
+        {"name": doc.name},
+        doctype=doc.doctype,
+        docname=doc.name,
+        after_commit=True
+    )
 ```
 
 ### Utilities
 
 ```python
 # Logging
-frappe.log_error("Error message", "Error Title")
+frappe.log_error(title="Error Title", message="Error message")  # Never log secrets
 frappe.logger().info("Info message")
 
 # Throw error
@@ -148,7 +162,7 @@ if frappe.has_permission("Customer", "write", doc):
 
 # Format currency/date
 formatted = frappe.format_value(1000, {"fieldtype": "Currency"})
-date_str = frappe.format_date(frappe.utils.today())
+date_str = frappe.utils.format_date(frappe.utils.today())
 
 # Send email
 frappe.sendmail(
@@ -174,7 +188,7 @@ frappe.ui.form.on("Customer", {
                 method: "myapp.api.custom_method",
                 args: { customer: frm.doc.name },
                 callback: function(r) {
-                    frappe.msgprint(r.message);
+                    frappe.msgprint(frappe.utils.escape_html(r.message));
                 }
             });
         });
@@ -294,10 +308,12 @@ frappe.realtime.on("customer_updated", function(data) {
 });
 
 // Publish from server
-// frappe.publish_realtime("customer_updated", {"name": doc.name})
+// frappe.publish_realtime("customer_updated", {"name": doc.name}, doctype="Customer", docname=doc.name)
 ```
 
 ## Query Builder
+
+Parameterises values for you, but does not check permissions.
 
 ```python
 from frappe.query_builder import DocType
