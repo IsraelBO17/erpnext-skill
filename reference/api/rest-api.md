@@ -19,6 +19,8 @@ Generate API credentials through User settings:
 3. Generate API Key and Secret
 4. Use header: `Authorization: token api_key:api_secret`
 
+Create a separate user with only the roles the integration needs. A key has all of its user's access, so never use an Administrator key. Always use HTTPS.
+
 ```bash
 curl -X GET "https://instance.erpnext.com/api/resource/Customer" \
   -H "Authorization: token your_api_key:your_api_secret"
@@ -137,6 +139,8 @@ GET/POST /api/method/{dotted.path.to.method}
 - **GET** - Read-only operations
 - **POST** - Database changes (auto-commits)
 
+Restrict methods that change data with `@frappe.whitelist(methods=["POST"])`.
+
 ```bash
 # Get logged in user
 curl -X GET "https://instance.erpnext.com/api/method/frappe.auth.get_logged_user"
@@ -153,12 +157,15 @@ curl -X POST "https://instance.erpnext.com/api/method/frappe.desk.query_report.r
 POST /api/method/upload_file
 ```
 
+Send `is_private=1`. Without it the file is public, and anyone with the link can open it without logging in.
+
 ```bash
 curl -X POST "https://instance.erpnext.com/api/method/upload_file" \
   -H "Authorization: token api_key:api_secret" \
   -F "file=@/path/to/file.pdf" \
   -F "doctype=Customer" \
-  -F "docname=CUST-00001"
+  -F "docname=CUST-00001" \
+  -F "is_private=1"
 ```
 
 ## Response Format

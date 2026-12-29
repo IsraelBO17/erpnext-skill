@@ -10,15 +10,17 @@ frappe.get_doc(doctype, name)
 
 Returns a Document object of the record identified by doctype and name. If no document is found, a `DoesNotExistError` is raised. If doctype is a Single DocType, name is not required.
 
+**Does not check permissions.** In whitelisted methods, call `doc.check_permission("read")` (or `"write"`) straight after.
+
 ```python
 # get an existing document
 doc = frappe.get_doc('Task', 'TASK00002')
-doc.title = 'Test'
+doc.subject = 'Test'
 doc.save()
 
 # get a single doctype
 doc = frappe.get_doc('System Settings')
-doc.timezone  # Asia/Kolkata
+doc.time_zone  # Asia/Kolkata
 ```
 
 ```python
@@ -31,7 +33,7 @@ Returns a new Document object in memory which does not exist yet in the database
 # create a new document
 doc = frappe.get_doc({
     'doctype': 'Task',
-    'title': 'New Task'
+    'subject': 'New Task'
 })
 doc.insert()
 ```
@@ -66,7 +68,7 @@ Alternative way to create a new Document.
 
 ```python
 doc = frappe.new_doc('Task')
-doc.title = 'New Task 2'
+doc.subject = 'New Task 2'
 doc.insert()
 ```
 
@@ -91,21 +93,28 @@ Rename a document's name (primary key) from old_name to new_name.
 ### doc.insert
 
 ```python
-doc.insert(
-    ignore_permissions=True,  # ignore write permissions
-    ignore_links=True,        # ignore Link validation
-    ignore_if_duplicate=True, # don't insert if duplicate
-    ignore_mandatory=True     # insert even if mandatory not set
-)
+doc.insert()  # checks create permission
 ```
 
 ### doc.save
 
 ```python
-doc.save(
-    ignore_permissions=True,  # ignore write permissions
-    ignore_version=True       # do not create version record
-)
+doc.save()  # checks write permission
+```
+
+### Bypass options (trusted system code only)
+
+`insert()` accepts `ignore_permissions`, `ignore_links`, `ignore_if_duplicate` and `ignore_mandatory`. `save()` accepts `ignore_permissions` and `ignore_version`.
+
+Never use `ignore_permissions=True` in a whitelisted method or anything else a user can trigger. Keep it for patches, install scripts and scheduled jobs, with a comment saying why.
+
+### doc.check_permission
+
+Raises `frappe.PermissionError` if the current user lacks access to this record.
+
+```python
+doc.check_permission("read")
+doc.check_permission("write")
 ```
 
 ### doc.delete
@@ -138,7 +147,7 @@ Gets the latest values from the database and updates the doc state.
 
 ### doc.db_set
 
-Set a field value directly in the database.
+Set a field value directly in the database. Skips permissions and validation.
 
 ```python
 # updates value in database

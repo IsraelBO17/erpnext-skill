@@ -67,7 +67,7 @@ doc = frappe.get_doc({
     "company_name": "Acme Corp",
     "email_id": "john@example.com",
     "mobile_no": "+1-555-0100",
-    "source": "Website",
+    "utm_source": "Website",  # source in v15
     "territory": "United States"
 })
 doc.insert()
@@ -110,9 +110,9 @@ quotation.insert()
 
 ### Get Pipeline Analytics
 ```python
-pipeline = frappe.get_all("Opportunity",
+pipeline = frappe.get_list("Opportunity",
     filters={"status": ["not in", ["Lost", "Closed"]]},
-    fields=["sales_stage", "sum(opportunity_amount) as total"],
+    fields=["sales_stage", {"SUM": "opportunity_amount", "as": "total"}],
     group_by="sales_stage"
 )
 ```

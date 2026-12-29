@@ -91,7 +91,7 @@ GET /api/resource/:doctype?filters=[["field", "operator", "value"]]
 - `like`, `not like`
 - `in`, `not in`
 - `between`
-- `is`, `is not` (for null)
+- `is` with the value `set` or `not set` (for null)
 
 ### OR Filters
 
@@ -123,7 +123,7 @@ GET /api/resource/:doctype?expand=["priority"]
 GET /api/resource/:doctype?debug=True
 ```
 
-Returns executed SQL query in response.
+Returns executed SQL query in response. For development only.
 
 ## Remote Method Calls
 
@@ -133,7 +133,7 @@ GET/POST /api/method/dotted.path.to.method
 
 ```python
 @frappe.whitelist()
-def my_method(arg1, arg2):
+def my_method(arg1: int, arg2: int):
     return {"result": arg1 + arg2}
 ```
 
@@ -146,10 +146,13 @@ Body: {"arg1": "value1", "arg2": "value2"}
 
 ```bash
 curl -X POST \
-    http://site/api/method/upload_file \
+    https://site/api/method/upload_file \
     -H 'Authorization: token xxx:yyy' \
-    -F file=@/path/to/file.png
+    -F file=@/path/to/file.png \
+    -F is_private=1
 ```
+
+Without `is_private=1` the file is public, and anyone with the link can open it without logging in.
 
 ## Response Format
 

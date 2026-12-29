@@ -84,7 +84,7 @@ doc.submit()
 
 ### Get Stock Ledger Entries
 ```python
-entries = frappe.get_all("Stock Ledger Entry",
+entries = frappe.get_list("Stock Ledger Entry",
     filters={
         "item_code": "ITEM-001",
         "warehouse": "Main Warehouse"

@@ -98,7 +98,7 @@ dn.submit()
 
 ### Create Sales Invoice
 ```python
-from erpnext.selling.doctype.delivery_note.delivery_note import make_sales_invoice
+from erpnext.stock.doctype.delivery_note.delivery_note import make_sales_invoice
 
 si = make_sales_invoice("DN-00001")
 si.insert()

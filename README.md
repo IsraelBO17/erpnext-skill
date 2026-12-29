@@ -2,12 +2,11 @@
 
 # ERPNext / Frappe Developer Skill
 
-**Comprehensive Frappe Framework and ERPNext v15 development reference for Claude Code.**
+**Security-reviewed Frappe Framework and ERPNext v16 development reference for Claude Code.**
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://opensource.org/licenses/MIT)
-[![Version](https://img.shields.io/badge/version-1.0.0-green.svg)](#)
+[![Version](https://img.shields.io/badge/version-1.1.0-green.svg)](#)
 [![Claude Code](https://img.shields.io/badge/Claude_Code-Skill-7c3aed.svg)](#)
-[![skills.sh](https://img.shields.io/badge/skills.sh-install-orange.svg)](https://skills.sh/6missedcalls/erpnext-skill)
 
 Build full-featured ERPNext applications without leaving your editor.
 Claude Code gains instant access to every Frappe API, DocType pattern,
@@ -15,6 +14,11 @@ controller hook, and module reference it needs to scaffold, extend, and
 debug custom ERPNext apps.
 
 </div>
+
+> A fork of [6missedcalls/erpnext-skill](https://github.com/6missedcalls/erpnext-skill),
+> based on commit `2f473f8`. It adds security rules, fixes examples that skipped
+> permission checks, and corrects the reference for v16. Review upstream changes
+> before syncing them.
 
 ---
 
@@ -42,49 +46,21 @@ debug custom ERPNext apps.
 | **Operations** | Projects, Integrations, Setup, Customization |
 
 > Every module reference includes DocType relationships, field schemas,
-> common workflows, and ready-to-use code examples targeting ERPNext v15.
+> common workflows, and ready-to-use code examples targeting ERPNext v16.
 
 ---
 
 ## Installation
 
-### One-line install via [skills.sh](https://skills.sh)
-
-```bash
-npx skills add 6missedcalls/erpnext-skill
-```
-
-To install globally (available across all projects):
-
-```bash
-npx skills add 6missedcalls/erpnext-skill -g
-```
-
-To target a specific agent:
-
-```bash
-npx skills add 6missedcalls/erpnext-skill -a claude-code
-```
-
-### Manual install
-
 Clone directly into your Claude Code skills directory:
 
 ```bash
 # Project-level (current project only)
-git clone https://github.com/6missedcalls/erpnext-skill.git .claude/skills/erpnext-skill
+git clone https://github.com/IsraelBO17/erpnext-skill.git .claude/skills/erpnext-skill
 
 # Global (all projects)
-git clone https://github.com/6missedcalls/erpnext-skill.git ~/.claude/skills/erpnext-skill
+git clone https://github.com/IsraelBO17/erpnext-skill.git ~/.claude/skills/erpnext-skill
 ```
-
-### Via Claude Code plugin marketplace
-
-```
-/plugin marketplace add 6missedcalls/erpnext-skill
-```
-
-Then select **Browse and install plugins** and follow the prompts.
 
 ---
 
@@ -219,6 +195,6 @@ This project is licensed under the [MIT License](https://opensource.org/licenses
 
 <div align="center">
 
-Built by [openclaw](https://github.com/6missedcalls)
+Originally built by [openclaw](https://github.com/6missedcalls)
 
 </div>

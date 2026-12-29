@@ -46,7 +46,8 @@ The Integrations module provides connectivity with external services and platfor
 | `Connected App` | OAuth applications |
 | `Webhook` | Outbound webhooks |
 | `Social Login Key` | Social auth config |
-| `E Commerce Settings` | E-commerce integration |
+
+The online store is a separate app, `webshop`, since v15.
 
 ## API Examples
 
@@ -69,7 +70,9 @@ doc = frappe.get_doc({
     "webhook_doctype": "Sales Order",
     "webhook_docevent": "on_submit",
     "request_url": "https://api.example.com/webhook",
-    "request_method": "POST"
+    "request_method": "POST",
+    "enable_security": 1,  # Signs each request so the receiver can verify it
+    "webhook_secret": frappe.conf.get("order_webhook_secret")  # from site_config.json
 })
 doc.insert()
 ```
@@ -98,8 +101,47 @@ Trigger webhooks on document events:
     "webhook_docevent": "after_insert",
     "request_url": "https://api.example.com/customers",
     "request_method": "POST",
+    "enable_security": 1,
+    "webhook_secret": frappe.conf.get("customer_webhook_secret"),  # from site_config.json
+    "request_structure": "JSON",
     "webhook_json": "{ \"name\": \"{{ doc.name }}\", \"email\": \"{{ doc.email_id }}\" }"
 }
+```
+
+Send only the fields the receiver needs, over HTTPS. Frappe puts the signature in the `X-Frappe-Webhook-Signature` header: a base64 HMAC-SHA256 of the request body.
+
+### Receive a Webhook
+
+A webhook endpoint has to allow guests, so the signature is what protects it. Verify it before reading the payload. Header names and formats differ by provider, so follow their documentation.
+
+```python
+import base64
+import hashlib
+import hmac
+
+import frappe
+from frappe.rate_limiter import rate_limit
+
+@frappe.whitelist(allow_guest=True, methods=["POST"])
+@rate_limit(limit=60, seconds=60)
+def receive_order_webhook():
+    secret = frappe.conf.get("inbound_order_webhook_secret")
+    if not secret:
+        frappe.throw("Webhook secret is not configured")
+
+    body = frappe.request.get_data()
+    digest = hmac.new(secret.encode(), body, hashlib.sha256).digest()
+    expected = base64.b64encode(digest)
+    received = (frappe.get_request_header("X-Webhook-Signature") or "").encode()
+
+    if not hmac.compare_digest(expected, received):
+        frappe.throw("Invalid signature", frappe.PermissionError)
+
+    payload = frappe.parse_json(body.decode())
+    # The job runs as Guest. Switch to a limited integration user inside it.
+    # Record processed event IDs so that a repeated request is ignored.
+    frappe.enqueue("my_app.webhooks.process_order", order_id=str(payload["id"]))
+    return {"status": "accepted"}
 ```
 
 ## Integration Methods
@@ -114,10 +156,20 @@ Standard REST endpoints for all DocTypes
 
 ### Custom API Endpoints
 ```python
-@frappe.whitelist()
-def custom_integration_endpoint(data):
-    # Process external data
-    return {"status": "success"}
+LEAD_FIELDS = ("lead_name", "company_name", "email_id")
+
+@frappe.whitelist(methods=["POST"])
+def create_lead_from_partner(data: dict):
+    frappe.only_for("Partner Integration")  # A role you create for this integration
+
+    values = {f: data[f] for f in LEAD_FIELDS if f in data}
+    if not values.get("email_id"):
+        frappe.throw("email_id is required")
+    frappe.utils.validate_email_address(values["email_id"], throw=True)
+
+    lead = frappe.get_doc({**values, "doctype": "Lead"})
+    lead.insert()  # The role also needs create permission on Lead
+    return {"name": lead.name}
 ```
 
 ## E-commerce Sync

@@ -54,7 +54,7 @@ doc = frappe.get_doc({
     "asset_category": "Electronic Equipment",
     "company": "My Company",
     "purchase_date": "2024-01-15",
-    "gross_purchase_amount": 1500,
+    "net_purchase_amount": 1500,  # gross_purchase_amount in v15
     "location": "Head Office"
 })
 doc.insert()
@@ -93,10 +93,14 @@ si.submit()
 
 ### Get Depreciation Schedule
 ```python
-schedules = frappe.get_all("Asset Depreciation Schedule",
-    filters={"asset": "AST-00001"},
-    fields=["schedule_date", "depreciation_amount", "accumulated_depreciation_amount"]
+schedules = frappe.get_list("Asset Depreciation Schedule",
+    filters={"asset": "AST-00001", "docstatus": 1},
+    pluck="name"
 )
+for name in schedules:
+    schedule = frappe.get_doc("Asset Depreciation Schedule", name)
+    for row in schedule.depreciation_schedule:
+        print(row.schedule_date, row.depreciation_amount, row.accumulated_depreciation_amount)
 ```
 
 ## Depreciation Methods

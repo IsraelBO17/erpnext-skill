@@ -76,6 +76,9 @@ doc.insert()
 ```
 
 ### Create Server Script
+
+Server Scripts are off by default (`server_script_enabled`). Prefer app code, which can be reviewed, tested and version controlled.
+
 ```python
 doc = frappe.get_doc({
     "doctype": "Server Script",
@@ -92,23 +95,27 @@ doc.insert()
 ```
 
 ### Create API Endpoint
+
+Use a whitelisted method in your app, and check permission on the record requested:
+
 ```python
-doc = frappe.get_doc({
-    "doctype": "Server Script",
-    "name": "Get Customer Stats",
-    "script_type": "API",
-    "api_method": "get_customer_stats",
-    "script": """
-customer = frappe.form_dict.get('customer')
-stats = frappe.db.sql('''
-    SELECT COUNT(*) as orders, SUM(grand_total) as total
-    FROM `tabSales Order`
-    WHERE customer = %s
-''', customer, as_dict=True)
-frappe.response['message'] = stats[0]
-"""
-})
-doc.insert()
+# myapp/api.py
+import frappe
+
+@frappe.whitelist(methods=["GET"])
+def get_customer_stats(customer: str):
+    frappe.has_permission("Customer", "read", customer, throw=True)
+
+    # get_list only counts orders this user is allowed to see
+    stats = frappe.get_list(
+        "Sales Order",
+        filters={"customer": customer, "docstatus": 1},
+        fields=[
+            {"COUNT": "name", "as": "orders"},
+            {"SUM": "base_grand_total", "as": "total"},
+        ],
+    )
+    return stats[0]
 ```
 
 ## Custom App Development
@@ -171,6 +178,9 @@ doc.insert()
 ## Custom Reports
 
 ### Script Report
+
+`frappe.db.sql` skips User Permissions, such as limits by company. Restrict the report by role, and filter to what the user may see, or use `frappe.get_list`.
+
 ```python
 # myapp/mymodule/report/custom_report/custom_report.py
 def execute(filters=None):

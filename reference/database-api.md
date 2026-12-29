@@ -19,8 +19,8 @@ frappe.db.get_list('Employee', pluck='name')
 # with filters and options
 frappe.db.get_list('Task',
     filters={'status': 'Open'},
-    fields=['subject', 'date'],
-    order_by='date desc',
+    fields=['subject', 'exp_start_date'],
+    order_by='exp_start_date desc',
     start=10,
     page_length=20,
     as_list=True
@@ -47,16 +47,20 @@ filters={'status': ['in', ['Open', 'Pending']]}
 
 ```python
 frappe.db.get_list('Task',
-    fields=['count(name) as count', 'status'],
+    fields=[{'COUNT': 'name', 'as': 'count'}, 'status'],
     group_by='status'
 )
 ```
 
+v16 rejects SQL functions written as strings, such as `'count(name) as count'`. That form is v15 only.
+
 ## frappe.db.get_all
 
-Same as `frappe.db.get_list` but fetches all records WITHOUT applying permissions.
+Same as `frappe.db.get_list` but fetches all records WITHOUT applying permissions. Never return its results to a user from a whitelisted method.
 
 ## frappe.db.get_value
+
+Does not check permissions.
 
 ```python
 frappe.db.get_value(doctype, name, fieldname)
@@ -80,7 +84,7 @@ subject, description = frappe.db.get_value('Task', {'status': 'Open'}, ['subject
 ## frappe.db.get_single_value
 
 ```python
-timezone = frappe.db.get_single_value('System Settings', 'timezone')
+timezone = frappe.db.get_single_value('System Settings', 'time_zone')
 ```
 
 ## frappe.db.set_value
@@ -89,7 +93,7 @@ timezone = frappe.db.get_single_value('System Settings', 'timezone')
 frappe.db.set_value(doctype, name, fieldname, value)
 ```
 
-Sets a field's value directly in the database. Does NOT call ORM triggers.
+Sets a field's value directly in the database. Does NOT call ORM triggers, validate, or check permissions.
 
 ```python
 # update a field
@@ -164,7 +168,7 @@ frappe.db.rollback(save_point="save_point_name")
 frappe.db.sql(query, values, as_dict)
 ```
 
-Execute arbitrary SQL query.
+Execute arbitrary SQL query. Skips permissions. Always pass values as parameters, never with f-strings, `.format()`, `%` or `+`.
 
 ```python
 values = {'company': 'My Company'}

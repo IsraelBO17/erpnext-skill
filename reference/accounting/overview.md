@@ -83,7 +83,7 @@ doc.submit()
 
 ### Get Outstanding Invoices
 ```python
-invoices = frappe.get_all("Sales Invoice",
+invoices = frappe.get_list("Sales Invoice",
     filters={
         "docstatus": 1,
         "status": ["in", ["Unpaid", "Overdue"]]

@@ -1,6 +1,6 @@
-# ERPNext v15 Documentation Reference
+# ERPNext v16 Documentation Reference
 
-This directory contains documentation reference materials for ERPNext v15, organized by module.
+This directory contains documentation reference materials for ERPNext v16, organized by module.
 
 ## Documentation Structure
 
@@ -40,7 +40,7 @@ reference/
     └── overview.md
 ```
 
-## ERPNext v15 Overview
+## ERPNext v16 Overview
 
 ERPNext is a free and open-source enterprise resource planning (ERP) system built on the Frappe Framework.
 
@@ -62,7 +62,7 @@ ERPNext is a free and open-source enterprise resource planning (ERP) system buil
 | **Manufacturing** | BOMs, work orders, production planning, job cards |
 | **Projects** | Task management, timesheets, Gantt charts, profitability |
 | **CRM** | Leads, opportunities, campaigns, sales pipeline |
-| **HR & Payroll** | Employees, attendance, leaves, salary, recruitment |
+| **HR & Payroll** | (separate `hrms` app) Employees, attendance, leaves, salary, recruitment |
 | **Support** | Tickets, SLAs, warranty, maintenance scheduling |
 | **POS** | Point of sale, invoice consolidation |
 | **Integrations** | Payment gateways, e-commerce, accounting services |
